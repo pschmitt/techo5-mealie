@@ -85,10 +85,10 @@ type Step struct {
 	DurationSeconds int `json:"durationSeconds"`
 }
 
-// Body is what the screen shows for the step: its text without the markdown, else its title, else its
+// Body is what the screen shows for the step: its text without the markdown and the pictures, else its title, else its
 // summary.
 func (s Step) Body() string {
-	for _, t := range []string{s.Text, s.Title, s.Summary} {
+	for _, t := range []string{withoutPictures(s.Text), s.Title, s.Summary} {
 		if p := Plain(t); p != "" {
 			return p
 		}

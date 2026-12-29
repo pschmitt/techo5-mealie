@@ -40,6 +40,9 @@ type L struct {
 	// PhotoW and PhotoH are the pixels the recipe's photo is cut to: the overview's 370 by 208 units
 	// box on a landscape screen, the full width by 400 units upright.
 	PhotoW, PhotoH int
+	// StepW and StepH are the pixels a step's picture is held to: more than its place beside the words, for
+	// a step that is only a picture.
+	StepW, StepH int
 }
 
 // Units is how many Show 5 units a landscape screen's width is: always 960.
@@ -50,11 +53,12 @@ func Of(w, h int) L {
 	if w <= 0 || h <= 0 {
 		w, h = 1280, 800
 	}
-	l := L{W: w, H: h, Dots: 7, PlanWindow: 3, DescLines: 3}
+	l := L{W: w, H: h, Dots: 7, PlanWindow: 3, DescLines: 3, StepW: w / 2, StepH: h * 3 / 4}
 	switch {
 	case h > w:
 		l.Class = Portrait
 		l.PhotoW, l.PhotoH = w, 400*w/Units
+		l.StepW, l.StepH = w, h/2
 	case h*Units/w >= 520:
 		l.Class = Tall
 		l.Dots = 4

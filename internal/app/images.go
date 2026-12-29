@@ -20,15 +20,16 @@ const ThumbsAtOnce = 4
 // search and taking a letter back does not read them again. The host holds 64 images of an add-on.
 const RecipeThumbsHeld = 2 * model.RecipesCap
 
-// syncImages puts the thumbnails the plan or the recipe list draws (at most six held for the plan,
-// RecipeThumbsHeld for the list, the least recently wanted let go) and the recipe's photo, and lets the
-// photo go 10 s after the page left Cooking.
+// syncImages puts the thumbnails the plan or the recipe list draws and the pictures of the step on the
+// page and the next (at most six held for the plan, else RecipeThumbsHeld, the least recently wanted let
+// go; a step's picture goes 10 s after it was last wanted)
+// and the recipe's photo, and lets the photo go 10 s after the page left Cooking.
 func (a *App) syncImages() {
 	if !a.screen {
 		return
 	}
 	now := a.now()
-	if v := a.m.View(); a.m.Shown() && (v == model.Plan || v == model.Recipes) {
+	if v := a.m.View(); a.m.Shown() && (v == model.Plan || v == model.Recipes || v == model.Cooking) {
 		busy := 0
 		for _, t := range a.thumbs {
 			if t.busy {
@@ -40,7 +41,7 @@ func (a *App) syncImages() {
 			wanted[url] = true
 			t := a.thumbs[url]
 			if t == nil {
-				t = &thumb{name: images.ThumbName(url)}
+				t = &thumb{name: images.ThumbName(url), step: v == model.Cooking}
 				a.thumbs[url] = t
 			}
 			t.used = now
@@ -56,6 +57,12 @@ func (a *App) syncImages() {
 			if !wanted[url] && !t.held && !t.busy && now.Sub(t.failed) >= ThumbRetry {
 				delete(a.thumbs, url)
 			}
+		}
+	}
+
+	for url, t := range a.thumbs {
+		if t.step && t.held && now.Sub(t.used) >= model.PhotoKeep {
+			a.dropThumb(url, t)
 		}
 	}
 
@@ -83,8 +90,8 @@ func (a *App) syncImages() {
 	}
 }
 
-// evictThumbs lets the thumbnails go that are held beyond six, or RecipeThumbsHeld, those not
-// wanted now and used longest ago first.
+// evictThumbs lets the thumbnails go that are held beyond six, or RecipeThumbsHeld, those not wanted now and used longest
+// ago first.
 func (a *App) evictThumbs(wanted map[string]bool) {
 	held := 0
 	for _, t := range a.thumbs {
@@ -92,9 +99,9 @@ func (a *App) evictThumbs(wanted map[string]bool) {
 			held++
 		}
 	}
-	most := model.ThumbsHeld
-	if a.m.View() == model.Recipes {
-		most = RecipeThumbsHeld
+	most := RecipeThumbsHeld
+	if a.m.View() == model.Plan {
+		most = model.ThumbsHeld
 	}
 	for held > most {
 		var oldURL string
@@ -107,21 +114,25 @@ func (a *App) evictThumbs(wanted map[string]bool) {
 		if old == nil {
 			return
 		}
-		ctx, cancel := a.ctx(2 * time.Second)
-		_, _ = a.host.DropImage(ctx, old.name)
-		cancel()
-		old.held = false
-		a.m.SetThumb(oldURL, "")
-		delete(a.thumbs, oldURL)
+		a.dropThumb(oldURL, old)
 		held--
 	}
 }
 
-// image fetches the picture at url and prepares it for a box of w by h, one picture at a time for the
+func (a *App) dropThumb(url string, t *thumb) {
+	ctx, cancel := a.ctx(2 * time.Second)
+	_, _ = a.host.DropImage(ctx, t.name)
+	cancel()
+	t.held = false
+	a.m.SetThumb(url, "")
+	delete(a.thumbs, url)
+}
+
+// image fetches the picture at url and prepares it (images.Prepare or images.Whole) for a box of w by h, one picture at a time for the
 // whole add-on: a download is up to 8 MB and its decoding up to images.MaxPixels, and a few swipes
 // through the plan start a worker for every thumbnail they pass. Waiting for its turn counts against
 // ctx, so a worker for a page long gone gives up instead of fetching.
-func (a *App) image(ctx context.Context, url string, w, h int) ([]byte, error) {
+func (a *App) image(ctx context.Context, url string, w, h int, prepare func([]byte, int, int) ([]byte, error)) ([]byte, error) {
 	select {
 	case a.imageSlot <- struct{}{}:
 		defer func() { <-a.imageSlot }()
@@ -132,15 +143,19 @@ func (a *App) image(ctx context.Context, url string, w, h int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return images.Prepare(b, w, h)
+	return prepare(b, w, h)
 }
 
 func (a *App) putThumb(url string, t *thumb) {
 	t.busy = true
+	w, h, prepare := images.ThumbSize, images.ThumbSize, images.Prepare
+	if t.step {
+		w, h, prepare = a.m.Layout.StepW, a.m.Layout.StepH, images.Whole
+	}
 	a.spawn(func() func() {
 		ctx, cancel := a.ctx(a.opt.ImageWait)
 		defer cancel()
-		b, err := a.image(ctx, url, images.ThumbSize, images.ThumbSize)
+		b, err := a.image(ctx, url, w, h, prepare)
 		return func() {
 			t.busy = false
 			if err == nil && a.thumbs[url] == t {
@@ -150,6 +165,9 @@ func (a *App) putThumb(url string, t *thumb) {
 			}
 			if err != nil {
 				t.failed = a.now()
+				if t.step {
+					a.m.NoPicture(url)
+				}
 				a.opt.Log.Info("mealie: a thumbnail could not be put", "kind", images.Kind(err))
 				return
 			}
@@ -169,7 +187,7 @@ func (a *App) putPhoto(url, fallback string) {
 		get := func(u string) ([]byte, error) {
 			ctx, cancel := a.ctx(a.opt.ImageWait)
 			defer cancel()
-			return a.image(ctx, u, l.PhotoW, l.PhotoH)
+			return a.image(ctx, u, l.PhotoW, l.PhotoH, images.Prepare)
 		}
 		// The original, and min-original when it cannot be had or used (a phone's 12 MP photo is more
 		// than images.MaxPixels): the smaller one fits the box all the same.

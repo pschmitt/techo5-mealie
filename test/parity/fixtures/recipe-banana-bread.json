@@ -1,0 +1,69 @@
+{
+ "id": "r-banana-bread",
+ "slug": "banana-bread",
+ "name": "Banana bread",
+ "description": "Moist, and better the next day.",
+ "image": "k1",
+ "recipeServings": 8,
+ "recipeYieldQuantity": 0,
+ "totalTimeSeconds": 1200,
+ "recipeIngredient": [
+  {
+   "referenceId": "p1",
+   "title": null,
+   "quantity": 200,
+   "unit": {
+    "name": "gram",
+    "pluralName": "grams",
+    "abbreviation": "g",
+    "pluralAbbreviation": "g",
+    "useAbbreviation": true,
+    "fraction": false
+   },
+   "food": {
+    "name": "flour",
+    "pluralName": null
+   },
+   "note": "",
+   "display": "200 g flour"
+  },
+  {
+   "referenceId": "p2",
+   "title": null,
+   "quantity": 2,
+   "unit": null,
+   "food": {
+    "name": "egg",
+    "pluralName": "eggs"
+   },
+   "note": "",
+   "display": "2 eggs"
+  }
+ ],
+ "recipeInstructions": [
+  {
+   "id": "",
+   "title": "",
+   "summary": "",
+   "text": "Mash the bananas with a fork, then stir in the eggs, the sugar and the melted butter until the batter is smooth.\n\n<img src=\"/api/media/recipes/r-banana-bread/assets/mash.jpg\" height=\"100%\" width=\"60%\"/>",
+   "ingredientReferences": [],
+   "durationSeconds": null
+  },
+  {
+   "id": "",
+   "title": "",
+   "summary": "",
+   "text": "![batter.jpg](/api/media/recipes/r-banana-bread/assets/batter.jpg)\n\n<img src=\"/api/media/recipes/r-banana-bread/assets/tin.jpg\" height=\"100%\" width=\"60%\"/>",
+   "ingredientReferences": [],
+   "durationSeconds": null
+  },
+  {
+   "id": "",
+   "title": "",
+   "summary": "",
+   "text": "Bake for 50 minutes. <img src=\"https://example.org/api/media/elsewhere.jpg\"/>",
+   "ingredientReferences": [],
+   "durationSeconds": null
+  }
+ ]
+}

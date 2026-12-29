@@ -182,6 +182,8 @@ func (m *Model) PicturesWanted() []string {
 		for _, e := range m.ThumbsWanted() {
 			out = append(out, e.Thumb)
 		}
+	case Cooking:
+		out = m.stepPicturesWanted()
 	case Recipes:
 		for _, r := range m.recipesSnap().Rows {
 			if r.Thumb != "" {

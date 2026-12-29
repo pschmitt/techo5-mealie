@@ -53,10 +53,12 @@ type Cook struct {
 	pills   map[[2]int]*pillState
 	touched time.Time
 	sheet   bool
+	// noPicture is the step pictures that could not be had, by address: no room is kept for them.
+	noPicture map[string]bool
 }
 
 func newCook(r mealie.Recipe, scale float64, now time.Time) *Cook {
-	c := &Cook{Recipe: r, pills: map[[2]int]*pillState{}, touched: now}
+	c := &Cook{Recipe: r, pills: map[[2]int]*pillState{}, touched: now, noPicture: map[string]bool{}}
 	c.scale = c.clamp(scale)
 	return c
 }
@@ -463,6 +465,31 @@ func (m *Model) PhotoWanted() (url, fallback string) {
 		return cl.ImageURL(c.Recipe.ID, c.Recipe.Image, mealie.Original), minURL
 	}
 	return minURL, ""
+}
+
+// stepPictures is where the pictures of page n's step are, none for the overview or past the last step.
+func (m *Model) stepPictures(n int) []string {
+	c := m.cook.c
+	if c == nil || n < 1 || n > len(c.Recipe.Steps) {
+		return nil
+	}
+	return m.cfg.Client().StepPictures(c.Recipe.Steps[n-1])
+}
+
+// stepPicturesWanted is the pictures of the step on the page, then the next one's, so they are there when
+// the cook turns to it.
+func (m *Model) stepPicturesWanted() []string {
+	if m.cook.c == nil {
+		return nil
+	}
+	return append(m.stepPictures(m.cook.c.step), m.stepPictures(m.cook.c.step+1)...)
+}
+
+// NoPicture records a step's picture that could not be had. It is shown all the same if a later try gets it.
+func (m *Model) NoPicture(url string) {
+	if m.cook.c != nil {
+		m.cook.c.noPicture[url] = true
+	}
 }
 
 // SetPhoto records the photo put under name ("" when it was let go).

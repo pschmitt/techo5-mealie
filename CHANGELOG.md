@@ -8,6 +8,8 @@
   collection is shown 24 recipes at a time. A search by name, on letter keys
   of the page's own, narrows the list as you type. `show` takes `{"page": "recipes"}`, with words to
   search for as `recipe`.
+- **Pictures in a step's text** show with the step while you cook: beside its words on a landscape screen,
+  under them upright. Only pictures your Mealie server keeps itself are read.
 
 ## 1.1.0 (2026-12-06)
 

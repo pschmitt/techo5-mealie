@@ -29,8 +29,10 @@ const (
 	// IDIngredients is the cooking ingredient list's: never a tap (its rows have none), it lets a servings
 	// change go as one scene.patch of the list, so the page's scrolls stay where they are.
 	IDIngredients = "ingredients"
-	IDOffline     = "offline"
-	IDPills       = "pills"
+	// IDPictures is the step's pictures: never a tap, it lets one that arrives go as a patch.
+	IDPictures = "pictures"
+	IDOffline  = "offline"
+	IDPills    = "pills"
 	// IDDots is the step page's page dots, whose change event is a page to go to.
 	IDDots = "step_dots"
 	// IDFilters is the Recipes view's filter column.

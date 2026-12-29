@@ -25,7 +25,7 @@ import (
 )
 
 // Limits on what is fetched and decoded: a picture's bytes, and its pixels (the native page's 4 MP for
-// the original; min-original is about 2 MP).
+// the original; min-original is about 2 MP). A phone's photo may have more (smallDecoded).
 const (
 	MaxFetch  = 8 << 20
 	MaxPixels = 4_200_000
@@ -110,7 +110,12 @@ func Fetch(ctx context.Context, url string) ([]byte, error) {
 // box (never up), within the daemon's 1280 by 800, as a JPEG of at most api.MaxImage bytes. A decoder
 // that panics on a broken picture gives an error instead: Prepare runs in a goroutine of its own, where a
 // panic would end the add-on.
-func Prepare(b []byte, w, h int) (out []byte, err error) {
+func Prepare(b []byte, w, h int) (out []byte, err error) { return prepare(b, w, h, true) }
+
+// Whole is Prepare without the cut: all of the picture, in its own shape, within the box.
+func Whole(b []byte, w, h int) (out []byte, err error) { return prepare(b, w, h, false) }
+
+func prepare(b []byte, w, h int, cut bool) (out []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			out, err = nil, &Error{Kind: "could not be decoded"}
@@ -121,14 +126,21 @@ func Prepare(b []byte, w, h int) (out []byte, err error) {
 		return nil, &Error{Kind: "could not be decoded"}
 	}
 	// In 64 bits: on the Show's 32-bit ARM, 50000 by 50000 wraps negative in an int.
-	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
+	pixels := int64(cfg.Width) * int64(cfg.Height)
+	if cfg.Width <= 0 || cfg.Height <= 0 || (pixels > MaxPixels && !smallDecoded(b, pixels)) {
 		return nil, ErrTooBig
 	}
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		return nil, &Error{Kind: "could not be decoded"}
 	}
-	crop := centerCrop(src.Bounds(), w, h)
+	if y, ok := src.(*image.YCbCr); ok && pixels > MaxPixels {
+		src = halve(y)
+	}
+	crop := src.Bounds()
+	if cut {
+		crop = centerCrop(crop, w, h)
+	}
 	tw, th := fit(crop.Dx(), crop.Dy(), w, h)
 	dst := image.NewRGBA(image.Rect(0, 0, tw, th))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, crop, draw.Src, nil)
@@ -146,6 +158,52 @@ func Prepare(b []byte, w, h int) (out []byte, err error) {
 		}
 	}
 	return nil, &Error{Kind: "does not fit in 256 KB"}
+}
+
+// smallDecoded is whether JPEG b, of more than MaxPixels, still decodes to no more bytes than a picture of
+// MaxPixels may (four a pixel): a phone's photo has its colors at half the size, a byte and a half a
+// pixel. Only a baseline one: the decoder keeps all of a progressive one's coefficients besides.
+func smallDecoded(b []byte, pixels int64) bool {
+	for i := 2; i+4 <= len(b) && b[i] == 0xff; {
+		marker, n := b[i+1], int(b[i+2])<<8|int(b[i+3])
+		if marker != 0xc0 {
+			i += 2 + n
+			continue
+		}
+		// Length (2), precision (1), height (2), width (2), components (1), then three bytes for each: its
+		// id, its sampling across and down, its table.
+		f := b[i+2:]
+		if len(f) < 17 || f[7] != 3 {
+			return false
+		}
+		across, down := int64(f[9]>>4), int64(f[9]&15)
+		if across < 1 || down < 1 || f[12] != 0x11 || f[15] != 0x11 {
+			return false
+		}
+		return pixels+2*pixels/(across*down) <= 4*MaxPixels
+	}
+	return false
+}
+
+// halve is p at half its size, each pixel the mean of four: scaled from there, a large photo needs half
+// the scaler's memory.
+func halve(p *image.YCbCr) *image.YCbCr {
+	r := p.Bounds()
+	out := image.NewYCbCr(image.Rect(0, 0, r.Dx()/2, r.Dy()/2), p.SubsampleRatio)
+	plane := func(dst, src []byte, dstStride, srcStride int) {
+		for y := 0; y*dstStride < len(dst); y++ {
+			for x := range dstStride {
+				x0, y0 := min(2*x, srcStride-1), min(2*y, len(src)/srcStride-1)
+				x1, y1 := min(x0+1, srcStride-1), min(y0+1, len(src)/srcStride-1)
+				sum := int(src[y0*srcStride+x0]) + int(src[y0*srcStride+x1]) + int(src[y1*srcStride+x0]) + int(src[y1*srcStride+x1])
+				dst[y*dstStride+x] = uint8((sum + 2) / 4)
+			}
+		}
+	}
+	plane(out.Y, p.Y, out.YStride, p.YStride)
+	plane(out.Cb, p.Cb, out.CStride, p.CStride)
+	plane(out.Cr, p.Cr, out.CStride, p.CStride)
+	return out
 }
 
 // centerCrop is the largest rectangle of r's middle with w:h's shape.

@@ -26,6 +26,7 @@ import (
 
 	"github.com/nachtschatt3n/techo5-mealie/internal/fakemealie"
 	"github.com/nachtschatt3n/techo5-mealie/internal/hosttest"
+	"github.com/nachtschatt3n/techo5-mealie/internal/images"
 	"github.com/nachtschatt3n/techo5-mealie/internal/mealie"
 	"github.com/nachtschatt3n/techo5-mealie/internal/model"
 	"github.com/nachtschatt3n/techo5-mealie/internal/scene"
@@ -355,7 +356,7 @@ func TestOneImageAtATime(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 6 {
 		wg.Go(func() {
-			if _, err := a.image(context.Background(), srv.URL+"/a.png", 32, 32); err != nil {
+			if _, err := a.image(context.Background(), srv.URL+"/a.png", 32, 32, images.Prepare); err != nil {
 				t.Error(err)
 			}
 		})
@@ -367,7 +368,7 @@ func TestOneImageAtATime(t *testing.T) {
 	a.imageSlot <- struct{}{} // another worker's turn
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	if _, err := a.image(ctx, srv.URL+"/b.png", 32, 32); err == nil || hits.Load() != 6 {
+	if _, err := a.image(ctx, srv.URL+"/b.png", 32, 32, images.Prepare); err == nil || hits.Load() != 6 {
 		t.Errorf("a worker out of time fetched: %v, %d fetches", err, hits.Load())
 	}
 	<-a.imageSlot

@@ -362,6 +362,42 @@ func StepSize(l layout.L) string {
 	return api.SizeTitle
 }
 
+// Pictures is the step's pictures, one under the other, each whole. While one is on its way its room is
+// empty, so the words beside it stay where they are when it comes.
+func Pictures(c model.CookSnap) api.Block {
+	var kids []api.Block
+	for _, name := range c.Pictures {
+		if name != "" {
+			kids = append(kids, api.ImageNamed(name))
+		}
+	}
+	if len(kids) == 0 {
+		kids = []api.Block{api.Spacer()}
+	}
+	b := api.Column(kids...)
+	b.ID = IDPictures
+	return b
+}
+
+// stepBody is what the cook reads and looks at, in the room the page's head and foot leave: the words, in a
+// column that scrolls. On a landscape screen a step's pictures stand beside them, in a column that
+// scrolls by itself, so both are seen at once; the words are then in body size, which keeps about as many
+// of them in the narrower room. Upright the pictures are under the words. A step of pictures alone gives
+// them all the room.
+func stepBody(c model.CookSnap, l layout.L) api.Block {
+	size := StepSize(l)
+	switch {
+	case len(c.Pictures) == 0:
+	case c.Text == "":
+		return withWeight(Pictures(c), 1)
+	case l.Landscape():
+		return withWeight(api.Row(withWeight(api.Column(StepWords(c.Text, api.SizeBody)...), 3), withWeight(Pictures(c), 2)), 1)
+	default:
+		return withWeight(api.Column(withWeight(api.Column(StepWords(c.Text, size)...), 1), withWeight(Pictures(c), 1)), 1)
+	}
+	return withWeight(api.Column(StepWords(c.Text, size)...), 1)
+}
+
 // StepPage is step N, laid out as native's: on a landscape screen the ingredients' column on the left
 // (on a tall screen under the photo and an "Ingredients" label, as native's band), and on the right where
 // the cook is, the step's words (scrolled by the daemon when longer than their room), the timers and the
@@ -373,7 +409,7 @@ func StepPage(s model.Snapshot, lang string, f Features) []api.Block {
 	// Native's pane: where the cook is in one line at its top and the timers over the foot stay put; only
 	// the step's words between them scroll (the daemon scrolls a page's column with more than its room).
 	head := lines(Text(StepHeader(c, lang), api.SizeSmall), 1)
-	words := []api.Block{head, withWeight(api.Column(StepWords(c.Text, StepSize(l))...), 1)}
+	words := []api.Block{head, stepBody(c, l)}
 	words = append(words, Pills(c)...)
 	if !l.Landscape() {
 		sheet := api.Chip(IDSheet, Label(text.T(lang, "meals_ingredients_n", countLines(c))), "")

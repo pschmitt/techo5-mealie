@@ -136,6 +136,25 @@ var cases = []struct {
 		m.Open().Go(2)
 		m.ToggleSheet()
 	}},
+	{"cook-pictures", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
+		m.OpenRecipe("banana-bread", 1)
+		modeltest.Answer(m)
+		m.Open().Go(1)
+		m.SetThumb(m.PicturesWanted()[0], "t_mash")
+	}},
+	{"cook-pictures-waiting", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
+		m.OpenRecipe("banana-bread", 1)
+		modeltest.Answer(m)
+		m.Open().Go(1)
+	}},
+	{"cook-pictures-alone", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
+		m.OpenRecipe("banana-bread", 1)
+		modeltest.Answer(m)
+		m.Open().Go(2)
+		for i, url := range m.PicturesWanted() {
+			m.SetThumb(url, []string{"t_batter", "t_tin"}[i])
+		}
+	}},
 	{"cook-gone", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
 		m.OpenRecipe("no-such-recipe", 1)
 		modeltest.Answer(m)

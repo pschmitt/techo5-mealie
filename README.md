@@ -41,7 +41,8 @@ bar, as in [these pictures](docs/screenshots/v1.6.64/).
   find accented ones ("creme" finds "Crème").
 - **Cooking**: an overview with the photo, the servings (− and +, the amounts scale with them) and the
   ingredients; then one page per step, with the ingredients that step uses in bold, a timer button for
-  each time the step names ("simmer for 10 minutes"; English and German), Back and Next. The screen
+  each time the step names ("simmer for 10 minutes"; English and German), Back and Next. Pictures in a
+  step's text show with it when they are files of your Mealie's own (up to four a step). The screen
   stays on while you cook (up to 3 hours after the last touch or step), unless you turn that off.
 - **Card over the clock**: "Tonight: Lentil curry" and how many things are left to buy. By default only
   from noon to 10 pm; a tap opens the page. Swiped away, it comes back when what it says changes, or
@@ -181,7 +182,7 @@ refused; on an older release that part looks a little different.
 
 - The add-on connects only to the Mealie address you set: Mealie's version (no token), the shopping
   lists, the meal plan, the recipes (their names, categories and times) and which are your favorites, a
-  recipe when it is opened, and recipe photos. It sends Mealie only your token
+  recipe when it is opened, and recipe photos and the pictures in its steps. It sends Mealie only your token
   and, when you check or uncheck an item, that item.
 - It reads the list every 30 seconds, the plan every 5 minutes and the recipes every 10 minutes while the
   page shows them. For the
@@ -203,7 +204,7 @@ refused; on an older release that part looks a little different.
 - It logs to stdout: a line when it connects, when settings change and when Mealie can't be reached,
   a few KB a day in normal use (TECHO5 caps the log at 256 KB).
 - Memory: about 10 to 16 MB in use, held under 32 MB by Go's memory limit; the manifest asks for 48 MB.
-  Pictures are fetched and decoded one at a time.
+  Pictures are fetched and decoded one at a time; a phone's photo in a step takes it to about 40 MB.
 
 ## Development
 

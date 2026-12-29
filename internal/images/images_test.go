@@ -52,6 +52,15 @@ func TestPrepare(t *testing.T) {
 			t.Errorf("%v: %dx%d, %d bytes, %v", c, w, h, len(out), err)
 		}
 	}
+	for _, c := range [][4]int{{600, 800, 360, 480}, {1600, 800, 480, 240}, {200, 100, 200, 100}} {
+		out, err := Whole(picture(c[0], c[1]), 480, 480)
+		if err != nil {
+			t.Fatalf("%v: %v", c, err)
+		}
+		if w, h, err := api.ImageDimensions(out); err != nil || w != c[2] || h != c[3] {
+			t.Errorf("%v whole: %dx%d, %v", c, w, h, err)
+		}
+	}
 	if _, err := Prepare(picture(2100, 2100), 100, 100); err != ErrTooBig {
 		t.Errorf("4.4 MP: %v", err)
 	}
@@ -142,5 +151,56 @@ func TestFetchErrorsHoldNoAddress(t *testing.T) {
 	}
 	if got := Kind(api.Errorf(api.CodeTooLarge, "image too large")); got != "refused by the device: too_large" {
 		t.Errorf("the device's refusal: %q", got)
+	}
+}
+
+// A phone's photo, over MaxPixels with its colors at half the size, is taken and shown right; one whose
+// colors are whole, or whose frame is progressive, would take too much memory.
+func TestPrepareLargePhoto(t *testing.T) {
+	large := func(ratio image.YCbCrSubsampleRatio) *image.YCbCr {
+		img := image.NewYCbCr(image.Rect(0, 0, 4096, 2304), ratio)
+		for i := range img.Y {
+			img.Y[i] = 80
+			if i%img.YStride >= 2048 {
+				img.Y[i] = 200
+			}
+		}
+		for i := range img.Cb {
+			img.Cb[i], img.Cr[i] = 90, 170
+		}
+		return img
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, large(image.YCbCrSubsampleRatio420), nil); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	out, err := Whole(b, 400, 400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil || img.Bounds().Dx() != 400 || img.Bounds().Dy() != 225 {
+		t.Fatalf("%v %v", img.Bounds(), err)
+	}
+	for x, want := range map[int]color.YCbCr{100: {Y: 80, Cb: 90, Cr: 170}, 300: {Y: 200, Cb: 90, Cr: 170}} {
+		got := color.YCbCrModel.Convert(img.At(x, 112)).(color.YCbCr)
+		near := func(a, b uint8) bool { return max(a, b)-min(a, b) <= 4 }
+		if !near(got.Y, want.Y) || !near(got.Cb, want.Cb) || !near(got.Cr, want.Cr) {
+			t.Errorf("at %d: %v, want %v", x, got, want)
+		}
+	}
+	sof := bytes.Index(b, []byte{0xff, 0xc0})
+	whole := bytes.Clone(b)
+	whole[sof+11] = 0x11
+	progressive := bytes.Clone(b)
+	progressive[sof+1] = 0xc2
+	for name, p := range map[string][]byte{"whole colors": whole, "progressive": progressive, "cut short": b[:sof+6]} {
+		if smallDecoded(p, 4096*2304) {
+			t.Errorf("%s: taken", name)
+		}
+	}
+	if halved := halve(large(image.YCbCrSubsampleRatio422)); halved.Bounds().Dx() != 2048 || halved.Cr[len(halved.Cr)-1] != 170 {
+		t.Errorf("halved 4:2:2: %v", halved.Bounds())
 	}
 }

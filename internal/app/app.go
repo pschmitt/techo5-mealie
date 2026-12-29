@@ -126,6 +126,7 @@ type App struct {
 
 type thumb struct {
 	name   string
+	step   bool // a step's picture, larger and shown whole
 	held   bool
 	busy   bool
 	failed time.Time
