@@ -1,0 +1,20 @@
+{
+ "type": "column",
+ "children": [
+  {
+   "type": "image",
+   "id": "large",
+   "weight": 1,
+   "name": "large"
+  }
+ ],
+ "spacing": "small",
+ "bar": [
+  {
+   "type": "chip",
+   "id": "large_close",
+   "label": "Zurück",
+   "icon": "mdi:arrow-left"
+  }
+ ]
+}

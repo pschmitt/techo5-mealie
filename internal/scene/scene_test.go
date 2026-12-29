@@ -155,6 +155,14 @@ var cases = []struct {
 			m.SetThumb(url, []string{"t_batter", "t_tin"}[i])
 		}
 	}},
+	{"cook-large", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
+		m.OpenRecipe("banana-bread", 1)
+		modeltest.Answer(m)
+		m.Open().Go(1)
+		m.SetThumb(m.PicturesWanted()[0], "t_mash")
+		m.ShowLarge(0)
+		m.SetLarge(scene.LargeName)
+	}},
 	{"cook-gone", func(t *testing.T, m *model.Model, _ *modeltest.Clock) {
 		m.OpenRecipe("no-such-recipe", 1)
 		modeltest.Answer(m)

@@ -81,17 +81,24 @@
        "max_lines": 1
       },
       {
-       "type": "column",
+       "type": "list",
        "id": "pictures",
        "weight": 1,
-       "children": [
+       "spacing": "small",
+       "sections": [
         {
-         "type": "image",
-         "name": "t_batter"
-        },
-        {
-         "type": "image",
-         "name": "t_tin"
+         "items": [
+          {
+           "type": "image",
+           "id": "picture_0",
+           "name": "t_batter"
+          },
+          {
+           "type": "image",
+           "id": "picture_1",
+           "name": "t_tin"
+          }
+         ]
         }
        ]
       },

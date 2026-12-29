@@ -299,6 +299,7 @@ func (m *Model) SetView(v View) bool {
 	if v == Cooking {
 		m.leaveForCooking()
 	}
+	m.CloseLarge()
 	m.view = v
 	m.Touched()
 	return true
@@ -358,6 +359,7 @@ func (m *Model) SetShown(shown bool) {
 	}
 	if !shown {
 		m.shown = false
+		m.CloseLarge()
 		m.hiddenAt = now
 		m.seenAt = now
 		return

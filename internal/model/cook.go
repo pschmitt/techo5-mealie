@@ -55,10 +55,19 @@ type Cook struct {
 	sheet   bool
 	// noPicture is the step pictures that could not be had, by address: no room is kept for them.
 	noPicture map[string]bool
+	// large is the picture shown large over the page, by its number among the step's (shownPictures),
+	// or LargePhoto for the recipe's photo; LargeNone while there is none.
+	large int
 }
 
+// What Cook.large may be besides a step's picture.
+const (
+	LargeNone  = -1
+	LargePhoto = -2
+)
+
 func newCook(r mealie.Recipe, scale float64, now time.Time) *Cook {
-	c := &Cook{Recipe: r, pills: map[[2]int]*pillState{}, touched: now, noPicture: map[string]bool{}}
+	c := &Cook{Recipe: r, pills: map[[2]int]*pillState{}, touched: now, noPicture: map[string]bool{}, large: LargeNone}
 	c.scale = c.clamp(scale)
 	return c
 }
@@ -84,6 +93,7 @@ func (c *Cook) Step() int  { return c.step }
 // Go moves to page n, cut to the overview and the last step, never wrapped. A page turn shuts the
 // portrait ingredient sheet (cookUIState.page).
 func (c *Cook) Go(n int) bool {
+	c.large = LargeNone
 	n = min(max(n, 0), len(c.Recipe.Steps))
 	if n == c.step {
 		return false
@@ -276,6 +286,7 @@ type cookState struct {
 	c     *Cook
 	gone  bool
 	photo string // the name of the photo put, "" while there is none
+	large string // the name of the large picture put, "" while there is none
 	// at is when the recipe was opened or the Cooking view last in view or touched (meals.recipe.at):
 	// the Cooking chip goes Keep after it, even with the page up on another view (cookShown).
 	at time.Time
@@ -323,6 +334,7 @@ func (m *Model) OpenRecipe(slug string, scale float64) {
 	same := k.slug == slug || (k.c != nil && (k.c.Recipe.ID == slug || k.c.Recipe.Slug == slug))
 	if same && !k.gone && (k.c == nil || now.Sub(k.c.touched) <= Keep) {
 		k.at = now
+		m.CloseLarge()
 		m.view = Cooking
 		m.Touched()
 		return
@@ -369,7 +381,7 @@ func (m *Model) RecipeFeed() Feed { return m.cook.feed }
 
 // Finish closes the recipe and switches to Plan; the Cooking chip goes.
 func (m *Model) Finish() {
-	m.cook = cookState{photo: m.cook.photo}
+	m.cook = cookState{photo: m.cook.photo, large: m.cook.large}
 	m.view = m.CookFrom()
 	m.plan.feed.refetch()
 	m.Touched()
@@ -479,11 +491,81 @@ func (m *Model) stepPictures(n int) []string {
 // stepPicturesWanted is the pictures of the step on the page, then the next one's, so they are there when
 // the cook turns to it.
 func (m *Model) stepPicturesWanted() []string {
-	if m.cook.c == nil {
+	c := m.cook.c
+	if c == nil {
 		return nil
 	}
-	return append(m.stepPictures(m.cook.c.step), m.stepPictures(m.cook.c.step+1)...)
+	if c.large != LargeNone {
+		// The next step's wait: the device holds 8 MB of an add-on's pictures, and a large one is up to 4.
+		return m.stepPictures(c.step)
+	}
+	return append(m.stepPictures(c.step), m.stepPictures(c.step+1)...)
 }
+
+// shownPictures is the addresses of the pictures the step on the page has room for: all but those that
+// could not be had.
+func (m *Model) shownPictures() []string {
+	var out []string
+	if c := m.cook.c; c != nil {
+		for _, url := range m.stepPictures(c.step) {
+			if m.thumbs()[url] != "" || !c.noPicture[url] {
+				out = append(out, url)
+			}
+		}
+	}
+	return out
+}
+
+// ShowLarge shows picture n of the step, or the recipe's photo (LargePhoto), large over the page. One the
+// page does not have is ignored.
+func (m *Model) ShowLarge(n int) {
+	if c := m.cook.c; c != nil && (n == LargePhoto || n >= 0 && n < len(m.shownPictures())) {
+		c.large = n
+	}
+}
+
+// CloseLarge puts the large picture away, and says whether there was one.
+func (m *Model) CloseLarge() bool {
+	c := m.cook.c
+	if c == nil || c.large == LargeNone {
+		return false
+	}
+	c.large = LargeNone
+	return true
+}
+
+// TurnLarge goes by pictures on from the large one, never past the step's first or last, and says whether
+// one is shown large.
+func (m *Model) TurnLarge(by int) bool {
+	c := m.cook.c
+	if c == nil || c.large == LargeNone {
+		return false
+	}
+	if c.large >= 0 {
+		m.ShowLarge(c.large + by)
+	}
+	return true
+}
+
+// LargeWanted is the address of the picture shown large, and one to use when it cannot be had; "" while
+// there is none on the page in view.
+func (m *Model) LargeWanted() (url, fallback string) {
+	c := m.cook.c
+	if c == nil || !m.shown || m.view != Cooking || c.large == LargeNone {
+		return "", ""
+	}
+	if c.large == LargePhoto {
+		cl := m.cfg.Client()
+		return cl.ImageURL(c.Recipe.ID, c.Recipe.Image, mealie.Original), cl.ImageURL(c.Recipe.ID, c.Recipe.Image, mealie.Min)
+	}
+	if ps := m.shownPictures(); c.large < len(ps) {
+		return ps[c.large], ""
+	}
+	return "", ""
+}
+
+// SetLarge records the large picture put under name ("" when it was let go).
+func (m *Model) SetLarge(name string) { m.cook.large = name }
 
 // NoPicture records a step's picture that could not be had. It is shown all the same if a later try gets it.
 func (m *Model) NoPicture(url string) {

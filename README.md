@@ -42,7 +42,8 @@ bar, as in [these pictures](docs/screenshots/v1.6.64/).
 - **Cooking**: an overview with the photo, the servings (− and +, the amounts scale with them) and the
   ingredients; then one page per step, with the ingredients that step uses in bold, a timer button for
   each time the step names ("simmer for 10 minutes"; English and German), Back and Next. Pictures in a
-  step's text show with it when they are files of your Mealie's own (up to four a step). The screen
+  step's text show with it when they are files of your Mealie's own (up to four a step). A tap on one,
+  or on the recipe's photo, shows it large; Back returns to the step. The screen
   stays on while you cook (up to 3 hours after the last touch or step), unless you turn that off.
 - **Card over the clock**: "Tonight: Lentil curry" and how many things are left to buy. By default only
   from noon to 10 pm; a tap opens the page. Swiped away, it comes back when what it says changes, or

@@ -34,6 +34,9 @@ func Cooking(s model.Snapshot, lang string, chips []api.Block, f Features) []api
 		return append(top(chips), State(IconLoading, text.T(lang, "meals_loading"), false, lang)...)
 	}
 	out := top(chips)
+	if c.LargeShown {
+		return append(out, Large(c))
+	}
 	if c.Step == 0 {
 		return append(out, Overview(s, lang, f)...)
 	}
@@ -45,12 +48,16 @@ func Cooking(s model.Snapshot, lang string, chips []api.Block, f Features) []api
 func recipeName(c model.CookSnap, n int) api.Block { return lines(bold(Text(c.Name, api.SizeBody)), n) }
 
 // Photo is the recipe's photo put under PhotoName, or, while there is none, a card with the recipe's
-// name (a row's icon is allowed only in a list, and an image cannot be an icon).
+// name (a row's icon is allowed only in a list, and an image cannot be an icon). A tap shows it large: only
+// a list's item can be tapped as a whole, so it is a list of one, in a row to keep it at its own height
+// (in a column a list takes the room left).
 func Photo(c model.CookSnap) api.Block {
 	if c.Photo != "" {
 		b := api.ImageNamed(c.Photo)
 		b.Fit = "cover"
-		return b
+		l := api.List(api.Section{Items: []api.Block{withID(b, IDPhoto)}})
+		l.Spacing = "none"
+		return api.Row(l)
 	}
 	return api.Card("rules", lines(align(Text(c.Name, api.SizeTitle), "center"), 2))
 }
@@ -362,21 +369,29 @@ func StepSize(l layout.L) string {
 	return api.SizeTitle
 }
 
-// Pictures is the step's pictures, one under the other, each whole. While one is on its way its room is
-// empty, so the words beside it stay where they are when it comes.
+// Large is a picture over all of the page, whole. An image takes no tap, so the way back is in the name
+// bar (ViewChips).
+func Large(c model.CookSnap) api.Block {
+	name := c.Large
+	if name == "" {
+		name = LargeName // on its way: its place, empty
+	}
+	return withWeight(withID(api.ImageNamed(name), IDLarge), 1)
+}
+
+// Pictures is the step's pictures, one under the other, each whole, in a list, so a tap on one shows it
+// large. While one is on its way its room is empty, so the words beside it stay where they are when it comes.
 func Pictures(c model.CookSnap) api.Block {
 	var kids []api.Block
-	for _, name := range c.Pictures {
+	for k, name := range c.Pictures {
 		if name != "" {
-			kids = append(kids, api.ImageNamed(name))
+			kids = append(kids, withID(api.ImageNamed(name), numbered(PrefixPicture, k)))
 		}
 	}
 	if len(kids) == 0 {
-		kids = []api.Block{api.Spacer()}
+		return withID(api.Column(api.Spacer()), IDPictures)
 	}
-	b := api.Column(kids...)
-	b.ID = IDPictures
-	return b
+	return withID(list(api.Section{Items: kids}), IDPictures)
 }
 
 // stepBody is what the cook reads and looks at, in the room the page's head and foot leave: the words, in a

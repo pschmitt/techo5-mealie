@@ -113,6 +113,9 @@ type App struct {
 	photoFailed    string            // the address of a photo that could not be put
 	photoFailedAt  time.Time         // when it failed: it is tried again after ThumbRetry
 	photoBusy      bool
+	largeURL       string // the address of the picture put large
+	largeFailed    string // the address of one that could not be, while it is shown
+	largeBusy      bool
 	photoUnwanted  time.Time
 	entities       map[string]any
 	prefs          prefs
@@ -192,6 +195,8 @@ func (a *App) Connect(host Host, w api.Welcome) {
 	}
 	a.thumbs = map[string]*thumb{}
 	a.photoURL, a.photoFailed, a.photoFailedAt = "", "", time.Time{}
+	a.largeURL, a.largeFailed = "", ""
+	a.m.SetLarge("")
 	a.m.SetPhoto("")
 	a.entities = map[string]any{}
 	a.reconcileTimers()
@@ -653,6 +658,12 @@ func (a *App) touch(id string) {
 		m.Finish()
 	case scene.KindSheet:
 		m.ToggleSheet()
+	case scene.KindPhoto:
+		m.ShowLarge(model.LargePhoto)
+	case scene.KindPicture:
+		m.ShowLarge(p.N)
+	case scene.KindLargeClose:
+		m.CloseLarge()
 	case scene.KindTimer:
 		if t, ok := m.StepTimer(p.N); ok {
 			_ = a.startTimer(t)
@@ -747,7 +758,7 @@ func (a *App) startTimer(t model.TimerStart) error {
 }
 
 // swipe is a swipe across the page: the plan's strip moves a card; a step page turns (left never
-// finishes, right goes back).
+// finishes, right goes back), or, over a picture shown large, goes to the step's next one.
 func (a *App) swipe(dir string) {
 	by := 1
 	if dir == api.SwipeRight {
@@ -759,6 +770,9 @@ func (a *App) swipe(dir string) {
 		a.m.SlidePlan(by)
 	case model.Cooking:
 		if c := a.m.Open(); c != nil && !a.m.Debounce(model.Nav) {
+			if a.m.TurnLarge(by) {
+				return
+			}
 			if by > 0 && !c.Last() {
 				c.Next()
 			} else if by < 0 {
@@ -768,11 +782,14 @@ func (a *App) swipe(dir string) {
 	}
 }
 
-// back is the back gesture: a step back while cooking, from the overview to the view it was opened from, else the page
+// back is the back gesture: a large picture put away, a step back while cooking, from the overview to the view it was opened from, else the page
 // put away.
 func (a *App) back() {
 	if a.m.View() == model.Cooking {
 		a.m.Touched()
+		if a.m.CloseLarge() {
+			return
+		}
 		if c := a.m.Open(); c != nil && c.Step() > 0 {
 			c.Back()
 			return

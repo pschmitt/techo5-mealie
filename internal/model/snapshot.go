@@ -122,6 +122,9 @@ type CookSnap struct {
 	Photo     string
 	// Pictures is the names of the step's pictures put, in its order, "" for one still on its way.
 	Pictures []string
+	// LargeShown is whether a picture is shown large over the page, and Large the name of what to draw.
+	LargeShown bool
+	Large      string
 }
 
 // Snapshot is the model now. fallbackList is what an unnamed list is called.
@@ -216,9 +219,18 @@ func (m *Model) Snapshot(fallbackList string) Snapshot {
 		s.Cook.Lines = c.Lines()
 		s.Cook.Pills = c.Pills()
 		s.Cook.Sheet = c.sheet
-		for _, url := range m.stepPictures(c.step) {
-			if name := m.thumbs()[url]; name != "" || !c.noPicture[url] {
-				s.Cook.Pictures = append(s.Cook.Pictures, name)
+		for _, url := range m.shownPictures() {
+			s.Cook.Pictures = append(s.Cook.Pictures, m.thumbs()[url])
+		}
+		if c.large != LargeNone {
+			// The one the page has already, until the large one is there.
+			s.Cook.LargeShown, s.Cook.Large = true, k.large
+			switch {
+			case k.large != "":
+			case c.large == LargePhoto:
+				s.Cook.Large = k.photo
+			case c.large < len(s.Cook.Pictures):
+				s.Cook.Large = s.Cook.Pictures[c.large]
 			}
 		}
 	}

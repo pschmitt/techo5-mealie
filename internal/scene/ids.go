@@ -29,10 +29,15 @@ const (
 	// IDIngredients is the cooking ingredient list's: never a tap (its rows have none), it lets a servings
 	// change go as one scene.patch of the list, so the page's scrolls stay where they are.
 	IDIngredients = "ingredients"
-	// IDPictures is the step's pictures: never a tap, it lets one that arrives go as a patch.
+	// IDPictures is the step's pictures: never a tap itself, it lets one that arrives go as a patch.
 	IDPictures = "pictures"
-	IDOffline  = "offline"
-	IDPills    = "pills"
+	// IDPhoto is the recipe's photo, which a tap shows large; IDLarge is the large picture (never a tap,
+	// a patch as it arrives), and IDLargeClose puts it away.
+	IDPhoto      = "photo"
+	IDLarge      = "large"
+	IDLargeClose = "large_close"
+	IDOffline    = "offline"
+	IDPills      = "pills"
 	// IDDots is the step page's page dots, whose change event is a page to go to.
 	IDDots = "step_dots"
 	// IDFilters is the Recipes view's filter column.
@@ -55,6 +60,8 @@ const (
 	PrefixDot   = "dot_" // chip page dots, on a device without the dots block
 	PrefixTimer = "timer_"
 	PrefixPill  = "pill_"
+	// PrefixPicture is a picture of the step, by its number, which a tap shows large.
+	PrefixPicture = "picture_"
 )
 
 // Kind is what a tappable id does.
@@ -82,6 +89,9 @@ const (
 	KindDot
 	KindSheet
 	KindTimer
+	KindPhoto
+	KindPicture
+	KindLargeClose
 )
 
 // ID is a tappable id read back: its kind, and its number, item or plan entry key, or view. KindServings
@@ -158,6 +168,10 @@ func ParseID(id string) (ID, bool) {
 		return ID{Kind: KindSearchClose}, true
 	case IDSheet:
 		return ID{Kind: KindSheet}, true
+	case IDPhoto:
+		return ID{Kind: KindPhoto}, true
+	case IDLargeClose:
+		return ID{Kind: KindLargeClose}, true
 	}
 	if k, ok := strings.CutPrefix(id, PrefixItem); ok {
 		if !hexKey(k) {
@@ -200,7 +214,7 @@ func ParseID(id string) (ID, bool) {
 	for _, p := range []struct {
 		prefix string
 		kind   Kind
-	}{{PrefixMore, KindMore}, {PrefixDot, KindDot}, {PrefixTimer, KindTimer}} {
+	}{{PrefixMore, KindMore}, {PrefixDot, KindDot}, {PrefixTimer, KindTimer}, {PrefixPicture, KindPicture}} {
 		if rest, ok := strings.CutPrefix(id, p.prefix); ok {
 			n, err := strconv.Atoi(rest)
 			if err != nil || n < 0 || strconv.Itoa(n) != rest {

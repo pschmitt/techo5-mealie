@@ -95,13 +95,19 @@
          ]
         },
         {
-         "type": "column",
+         "type": "list",
          "id": "pictures",
          "weight": 2,
-         "children": [
+         "spacing": "small",
+         "sections": [
           {
-           "type": "image",
-           "name": "t_mash"
+           "items": [
+            {
+             "type": "image",
+             "id": "picture_0",
+             "name": "t_mash"
+            }
+           ]
           }
          ]
         }

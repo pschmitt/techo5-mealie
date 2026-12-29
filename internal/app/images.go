@@ -29,6 +29,7 @@ func (a *App) syncImages() {
 		return
 	}
 	now := a.now()
+	large, largeFallback := a.m.LargeWanted()
 	if v := a.m.View(); a.m.Shown() && (v == model.Plan || v == model.Recipes || v == model.Cooking) {
 		busy := 0
 		for _, t := range a.thumbs {
@@ -61,10 +62,12 @@ func (a *App) syncImages() {
 	}
 
 	for url, t := range a.thumbs {
-		if t.step && t.held && now.Sub(t.used) >= model.PhotoKeep {
+		// At once while a picture is shown large, which needs the room.
+		if t.step && t.held && (now.Sub(t.used) >= model.PhotoKeep || large != "" && t.used.Before(now)) {
 			a.dropThumb(url, t)
 		}
 	}
+	a.syncLarge(large, largeFallback)
 
 	url, fallback := a.m.PhotoWanted()
 	switch {
@@ -88,6 +91,63 @@ func (a *App) syncImages() {
 			a.m.SetPhoto("")
 		}
 	}
+}
+
+// syncLarge puts the picture shown large, at the screen's size, and lets it go once it is not. One that
+// cannot be had is not tried again while it is shown: the page has it small.
+func (a *App) syncLarge(url, fallback string) {
+	if a.largeURL != "" && a.largeURL != url {
+		ctx, cancel := a.ctx(2 * time.Second)
+		_, _ = a.host.DropImage(ctx, scene.LargeName)
+		cancel()
+		a.largeURL = ""
+		a.m.SetLarge("")
+	}
+	if url != a.largeFailed {
+		a.largeFailed = ""
+	}
+	if url == "" || url == a.largeURL || url == a.largeFailed || a.largeBusy {
+		return
+	}
+	a.largeBusy = true
+	l := a.m.Layout
+	a.spawn(func() func() {
+		b, err := a.either(url, fallback, l.W, l.H, images.Whole)
+		return func() {
+			a.largeBusy = false
+			if u, _ := a.m.LargeWanted(); u != url {
+				return // put away, or another one, since: that one is put on this settle
+			}
+			if err == nil {
+				ctx, cancel := a.ctx(3 * time.Second)
+				_, err = a.host.PutImage(ctx, scene.LargeName, b)
+				cancel()
+			}
+			if err != nil {
+				a.opt.Log.Info("mealie: a picture could not be put large", "kind", images.Kind(err))
+				a.largeFailed = url
+				return
+			}
+			a.largeURL = url
+			a.m.SetLarge(scene.LargeName)
+		}
+	})
+}
+
+// either is the picture at url, or the one at fallback when it cannot be had or used (a phone's photo may
+// have more than images.MaxPixels). Each try has its own ImageWait: an original that runs out of time leaves
+// the smaller one its own.
+func (a *App) either(url, fallback string, w, h int, prepare func([]byte, int, int) ([]byte, error)) ([]byte, error) {
+	get := func(u string) ([]byte, error) {
+		ctx, cancel := a.ctx(a.opt.ImageWait)
+		defer cancel()
+		return a.image(ctx, u, w, h, prepare)
+	}
+	b, err := get(url)
+	if err != nil && fallback != "" {
+		b, err = get(fallback)
+	}
+	return b, err
 }
 
 // evictThumbs lets the thumbnails go that are held beyond six, or RecipeThumbsHeld, those not wanted now and used longest
@@ -183,18 +243,7 @@ func (a *App) putPhoto(url, fallback string) {
 	a.photoBusy = true
 	l := a.m.Layout
 	a.spawn(func() func() {
-		// Each try has its own ImageWait: an original that runs out of time leaves the smaller one its own.
-		get := func(u string) ([]byte, error) {
-			ctx, cancel := a.ctx(a.opt.ImageWait)
-			defer cancel()
-			return a.image(ctx, u, l.PhotoW, l.PhotoH, images.Prepare)
-		}
-		// The original, and min-original when it cannot be had or used (a phone's 12 MP photo is more
-		// than images.MaxPixels): the smaller one fits the box all the same.
-		b, err := get(url)
-		if err != nil && fallback != "" {
-			b, err = get(fallback)
-		}
+		b, err := a.either(url, fallback, l.PhotoW, l.PhotoH, images.Prepare)
 		return func() {
 			a.photoBusy = false
 			if u, _ := a.m.PhotoWanted(); u != url {

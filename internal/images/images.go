@@ -31,6 +31,10 @@ const (
 	MaxPixels = 4_200_000
 )
 
+// MaxScratch is the most memory scaling a picture may take besides the pictures (scratch): the add-on has
+// 48 MB in all.
+const MaxScratch = 12 << 20
+
 // ErrTooBig is a picture with more pixels than MaxPixels.
 var ErrTooBig = errors.New("images: the picture has too many pixels")
 
@@ -137,14 +141,27 @@ func prepare(b []byte, w, h int, cut bool) (out []byte, err error) {
 	if y, ok := src.(*image.YCbCr); ok && pixels > MaxPixels {
 		src = halve(y)
 	}
-	crop := src.Bounds()
-	if cut {
-		crop = centerCrop(crop, w, h)
+	var crop image.Rectangle
+	var tw, th int
+	for {
+		crop = src.Bounds()
+		if cut {
+			crop = centerCrop(crop, w, h)
+		}
+		tw, th = fit(crop.Dx(), crop.Dy(), w, h)
+		y, ok := src.(*image.YCbCr)
+		if !ok || scratch(tw, crop) <= MaxScratch || crop.Dx() < 2*tw || crop.Dy() < 2*th {
+			break
+		}
+		src = halve(y)
 	}
-	tw, th := fit(crop.Dx(), crop.Dy(), w, h)
 	dst := image.NewRGBA(image.Rect(0, 0, tw, th))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, crop, draw.Src, nil)
-	for _, q := range []int{82, 70, 60, 50, 40} {
+	var scaler draw.Scaler = draw.CatmullRom
+	if scratch(tw, crop) > MaxScratch {
+		scaler = draw.ApproxBiLinear // needs none
+	}
+	scaler.Scale(dst, dst.Bounds(), src, crop, draw.Src, nil)
+	for _, q := range []int{82, 70, 60, 50, 40, 30, 20} {
 		var buf bytes.Buffer
 		if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: q}); err != nil {
 			return nil, err
@@ -159,6 +176,10 @@ func prepare(b []byte, w, h int, cut bool) (out []byte, err error) {
 	}
 	return nil, &Error{Kind: "does not fit in 256 KB"}
 }
+
+// scratch is the bytes draw.CatmullRom needs besides the pictures to scale crop to w pixels wide: four
+// float64 for each of those w in every line of crop.
+func scratch(w int, crop image.Rectangle) int64 { return int64(w) * int64(crop.Dy()) * 32 }
 
 // smallDecoded is whether JPEG b, of more than MaxPixels, still decodes to no more bytes than a picture of
 // MaxPixels may (four a pixel): a phone's photo has its colors at half the size, a byte and a half a

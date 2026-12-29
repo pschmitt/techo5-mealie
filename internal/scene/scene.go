@@ -30,6 +30,7 @@ const (
 	IconSearch      = "mdi:magnify"
 	IconDelete      = "mdi:backspace-outline"
 	IconClear       = "mdi:close"
+	IconBack        = "mdi:arrow-left"
 	IconNote        = "mdi:note-text-outline"
 	IconChevronDown = "mdi:chevron-down"
 	IconMore        = "mdi:chevron-double-down"
@@ -46,6 +47,9 @@ const (
 
 // PhotoName is the name the recipe's photo is put under.
 const PhotoName = "photo"
+
+// LargeName is the name a picture shown large is put under.
+const LargeName = "large"
 
 // Boxes a ticked line starts with on a device before v1.6.60 (Adapt), in place of the checkbox icon: there
 // a list row with an icon is drawn a button tall, half again a line of words. They are characters of the
@@ -123,8 +127,11 @@ func pageOf(s model.Snapshot, lang string, chips, kids []api.Block, f Features) 
 }
 
 // ViewChips are the view chips: Shopping, Plan, Recipes, and Cooking while a recipe is open, the view on the
-// page selected.
+// page selected. Over a large picture there is only the way back from it.
 func ViewChips(s model.Snapshot, lang string) []api.Block {
+	if s.View == model.Cooking && s.Cook.LargeShown {
+		return []api.Block{api.Chip(IDLargeClose, text.T(lang, "meals_back"), IconBack)}
+	}
 	chip := func(v model.View, key string) api.Block {
 		c := api.Chip(PrefixView+string(v), text.T(lang, key), "")
 		c.Selected = s.View == v

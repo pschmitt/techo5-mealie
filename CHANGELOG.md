@@ -10,6 +10,8 @@
   search for as `recipe`.
 - **Pictures in a step's text** show with the step while you cook: beside its words on a landscape screen,
   under them upright. Only pictures your Mealie server keeps itself are read.
+- A tap on a step's picture or the recipe's photo shows it **large**, all of it, over the page. A swipe goes
+  to the step's next picture; Back in the name bar and the back gesture return to the step.
 
 ## 1.1.0 (2026-12-06)
 
